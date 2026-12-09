@@ -1,12 +1,15 @@
 ---
 name: "Datafly Social Image"
 
+# Upgrade branch (upstream v2.26.2): TEST images only, built by hand.
+# - No push trigger: nothing builds on its own from this branch.
+# - Never tags :latest, which is what the live server runs. The image is
+#   tagged :upgrade-<short sha> and :2.26.2-datafly instead.
+# Before this branch is merged into main, put back main's push trigger and
+# its :latest tag (see main's version of this file).
+
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - datafly
 
 permissions:
   contents: read
@@ -29,12 +32,24 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - name: Image tags
+        id: tags
+        run: |
+          short="$(git rev-parse --short HEAD)"
+          tags="ghcr.io/neillbrookman-datafly/datafly-social:upgrade-${short} ghcr.io/neillbrookman-datafly/datafly-social:2.26.2-datafly"
+          # Belt and braces: this workflow must never move :latest.
+          case " $tags " in
+            *":latest "*) echo "Refusing to tag :latest from this branch"; exit 1 ;;
+          esac
+          echo "short=${short}" >> "$GITHUB_OUTPUT"
+          echo "Tags: ${tags}"
+
       - name: Build and Push Image
         run: |
           docker buildx build --platform linux/amd64 \
             -f Dockerfile.dev \
-            -t ghcr.io/neillbrookman-datafly/datafly-social:latest \
-            -t ghcr.io/neillbrookman-datafly/datafly-social:${{ github.sha }} \
-            --build-arg NEXT_PUBLIC_VERSION=2.23.0-datafly \
+            -t ghcr.io/neillbrookman-datafly/datafly-social:upgrade-${{ steps.tags.outputs.short }} \
+            -t ghcr.io/neillbrookman-datafly/datafly-social:2.26.2-datafly \
+            --build-arg NEXT_PUBLIC_VERSION=2.26.2-datafly \
             --provenance=false --sbom=false \
             --push .
