@@ -267,12 +267,29 @@ export class NoAuthIntegrationsController {
       // profile and moved in place. Throws for anything else. Runs after every
       // check that can reject the connect, so a rejection can never leave a
       // half-migrated channel behind.
-      await this._integrationService.migrateIntegration(
-        org.id,
-        refresh,
-        integration,
-        { id: String(id), username }
-      );
+      //
+      // [datafly] A personal LinkedIn profile reconnected through the approved
+      // app comes back with that app's ID for the person (LinkedIn IDs are per
+      // app): carry the channel across rather than refuse it, if it's plainly
+      // the same person. Anything else goes through upstream's migration
+      // check, which refuses it as before.
+      const moved =
+        integration === 'linkedin' &&
+        (await this._integrationService.moveLinkedinProfileId(
+          org.id,
+          String(refresh),
+          String(id),
+          name,
+          username
+        ));
+      if (!moved) {
+        await this._integrationService.migrateIntegration(
+          org.id,
+          refresh,
+          integration,
+          { id: String(id), username }
+        );
+      }
     } else if (!refresh) {
       // A fresh connect of a migration target for an account the org already
       // has on the source provider adopts that channel instead of creating a
