@@ -432,11 +432,20 @@ export class IntegrationsController {
     const knownExactly = [...own, ...cached].some((m) => compactName(m.label) === target);
 
     const found: LinkedinMention[] = [];
+    const typingInPage =
+      integration.providerIdentifier === 'linkedin-page' && !integration.refreshNeeded;
+    const otherPage = typingInPage ? undefined : pages.find((p) => !p.refreshNeeded);
+    // The channel list carries no tokens, so another page is loaded by id,
+    // and only when LinkedIn is actually going to be asked.
     const lookupVia =
-      integration.providerIdentifier === 'linkedin-page' && !integration.refreshNeeded
-        ? integration
-        : pages.find((p) => !p.refreshNeeded);
-    if (!knownExactly && lookupVia && query.length >= MIN_LOOKUP_LENGTH) {
+      !knownExactly && query.length >= MIN_LOOKUP_LENGTH
+        ? typingInPage
+          ? integration
+          : otherPage
+          ? await this._integrationService.getIntegrationById(orgId, otherPage.id)
+          : undefined
+        : undefined;
+    if (lookupVia?.token) {
       const pageProvider = this._integrationManager.getSocialIntegration('linkedin-page');
       // Every guess, every match: a handle guess can belong to a different
       // company, so stopping at the first hit can hide the right one.
