@@ -33,6 +33,7 @@ async function start() {
         'impersonate',
         'x-postiz-org',
         'x-postiz-include-deleted',
+        'org',
         'x-copilotkit-runtime-client-gql-version',
       ],
       exposedHeaders: [
