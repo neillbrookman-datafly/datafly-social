@@ -625,6 +625,14 @@ export class PostsService {
                 return { ...p, name: fresh.name, path: fresh.path };
               }
 
+              // A PDF's upload name becomes the LinkedIn document title when no
+              // title was typed. Posts store only id/path/alt/thumbnail, so it
+              // comes from the media record; not written back on its own, it's
+              // only needed while publishing.
+              if (hasExtension(p.path, 'pdf') && !p.originalName) {
+                return { ...p, originalName: fresh?.originalName || undefined };
+              }
+
               return p;
             })
           )

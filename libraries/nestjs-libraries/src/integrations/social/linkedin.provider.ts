@@ -10,6 +10,7 @@ import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id'
 import sharp from 'sharp';
 import { lookup } from 'mime-types';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { resolveDocumentTitle } from '@gitroom/helpers/utils/document.title';
 import { timer } from '@gitroom/helpers/utils/timer';
 import {
   BadBody,
@@ -715,7 +716,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       return {
         content: {
           media: {
-            ...(isPdf ? { title: pdfTitle || 'slides' } : {}),
+            ...(isPdf ? { title: resolveDocumentTitle(pdfTitle) } : {}),
             id: mediaIds[0],
           },
         },
@@ -901,8 +902,17 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
           postType: type,
           message: processedFirstPost.message,
           isPdf,
+          // Typed title, else the uploaded PDF's tidied name, else "Carousel".
+          // An images carousel has no file name, so it goes typed → "Carousel".
           ...(isPdf
-            ? { pdfTitle: firstPost.settings?.carousel_name || 'slides' }
+            ? {
+                pdfTitle: resolveDocumentTitle(
+                  firstPost.settings?.carousel_name,
+                  (firstPost.media || []).find((m) =>
+                    hasExtension(m?.path, 'pdf')
+                  )?.originalName
+                ),
+              }
             : {}),
           mediaIds: (mediaUploads[processedFirstPost.id] || []).filter(Boolean),
           poll,
