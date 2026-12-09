@@ -52,7 +52,11 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/review-ask/') ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
-    nextUrl.pathname.startsWith('/oauth/authorize')
+    nextUrl.pathname.startsWith('/oauth/authorize') ||
+    // pdf.js worker for the document carousel. Public preview pages (/p/) show
+    // carousels to signed-out viewers too, and a worker request redirected to
+    // login fails silently. It's the stock open-source library file.
+    nextUrl.pathname.startsWith('/pdfjs/')
   ) {
     return topResponse;
   }
