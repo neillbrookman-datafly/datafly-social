@@ -60,7 +60,7 @@ export const ReviewAskBanner: FC = () => {
     >
       <div className="flex-1 min-w-0 flex flex-col gap-[2px]">
         <div className="text-[14px] font-[600]">
-          {t('review_ask_title', 'How is Postiz working for you?')}
+          {t('review_ask_title', 'How is Datafly Social working for you?')}
         </div>
         <div className="text-[13px] text-textItemBlur">
           {t(

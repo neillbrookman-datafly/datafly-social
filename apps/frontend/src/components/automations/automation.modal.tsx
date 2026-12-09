@@ -685,7 +685,7 @@ export const AutomationModal: FC<{
                   title={t('scope_channels_title', 'Every post of a channel')}
                   description={t(
                     'scope_channels_description',
-                    'Also posts published outside Postiz'
+                    'Also posts published outside Datafly Social'
                   )}
                 />
               </div>

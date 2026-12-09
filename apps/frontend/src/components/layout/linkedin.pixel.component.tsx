@@ -80,7 +80,7 @@ s.parentNode.insertBefore(b,s)})(window.lintrk);
 };
 
 // LinkedIn keeps one of two copies of a conversion only by its event id, not
-// its type, and the Postiz event id is the visitor id (the same for all their
+// its type, and the Datafly Social event id is the visitor id (the same for all their
 // events), so the type is added to it, the server event does the same.
 const linkedinEventId = (track: TrackEnum, eventId: string) =>
   `${eventId}-${TrackEnum[track]}`;

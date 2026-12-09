@@ -345,7 +345,7 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
   const templates = useTemplates();
   const steps = [
     t('empty_step_1', 'Someone comments a keyword on your post'),
-    t('empty_step_2', 'Postiz replies under the comment'),
+    t('empty_step_2', 'Datafly Social replies under the comment'),
     t('empty_step_3', 'They get your private message with the link'),
   ];
 
