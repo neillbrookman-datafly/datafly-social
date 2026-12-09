@@ -107,9 +107,10 @@ export const FACEBOOK_PRESETS: FacebookPreset[] = [
 ];
 
 // A card of a clickable carousel: the post's picture in the same place, and the
-// page it opens. Facebook shows at most 5 on an ordinary Page post.
+// page it opens. Facebook's documentation gives 5 as the most an ordinary Page
+// post shows; more are let through so Facebook itself decides.
 export const FACEBOOK_MIN_CARDS = 2;
-export const FACEBOOK_MAX_CARDS = 5;
+export const FACEBOOK_MAX_CARDS = 10;
 
 export class FacebookCardDto {
   @IsUrl()
@@ -176,6 +177,11 @@ export class FacebookDto {
   @IsOptional()
   @IsIn(['SHOP_NOW', 'LEARN_MORE'])
   card_button?: 'SHOP_NOW' | 'LEARN_MORE';
+
+  // Facebook's own last card: the Page's picture, opening the post's `url`.
+  @IsOptional()
+  @IsBoolean()
+  card_end?: boolean;
 
   // Made on the Page but not shown to anyone: only its admins can open the
   // link. For checking a card post before the real one.

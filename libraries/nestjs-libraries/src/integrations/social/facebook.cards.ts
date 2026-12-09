@@ -23,11 +23,13 @@ export function facebookCardsError(
 
 /**
  * The /{page}/feed fields of a post whose pictures each open their own page
- * (child_attachments). Facebook's end card and its re-ordering are off, so the
- * cards stay in the order they were written. Null when the post has no cards.
+ * (child_attachments). Facebook's re-ordering is off, so the cards stay in the
+ * order they were written; its own end card only with card_end. Null when the post has no cards.
  */
 export function facebookCardsFields(
-  settings: Pick<FacebookDto, 'cards' | 'url' | 'card_button'> | undefined,
+  settings:
+    | Pick<FacebookDto, 'cards' | 'url' | 'card_button' | 'card_end'>
+    | undefined,
   media: Media[] | undefined,
   withButton = true
 ) {
@@ -50,6 +52,6 @@ export function facebookCardsFields(
         : {}),
     })),
     multi_share_optimized: false,
-    multi_share_end_card: false,
+    multi_share_end_card: !!settings?.card_end,
   };
 }
