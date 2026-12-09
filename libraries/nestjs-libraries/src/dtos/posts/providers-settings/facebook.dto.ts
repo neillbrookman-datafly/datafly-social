@@ -1,11 +1,17 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsOptional,
   IsString,
-  ValidateIf,
   IsUrl,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { JSONSchema } from 'class-validator-jsonschema';
 
 // Maximum characters Facebook allows on a background ("text format") post.
@@ -100,6 +106,26 @@ export const FACEBOOK_PRESETS: FacebookPreset[] = [
   { id: '1365883126823705', name: 'Solid blue' },
 ];
 
+// A card of a clickable carousel: the post's picture in the same place, and the
+// page it opens. Facebook shows at most 5 on an ordinary Page post.
+export const FACEBOOK_MIN_CARDS = 2;
+export const FACEBOOK_MAX_CARDS = 5;
+
+export class FacebookCardDto {
+  @IsUrl()
+  link: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  description?: string;
+}
+
 export class FacebookDto {
   @JSONSchema({
     description:
@@ -135,4 +161,25 @@ export class FacebookDto {
       'Labels the post as AI generated. Text, link and photo posts only - Facebook has no AI label for the video posts and stories published here, so it is discarded for those.',
   })
   made_with_ai?: boolean;
+
+  // Each picture opens its own page.
+  // One card per picture, in the same order; `url` is the post's own link.
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(FACEBOOK_MIN_CARDS)
+  @ArrayMaxSize(FACEBOOK_MAX_CARDS)
+  @ValidateNested({ each: true })
+  @Type(() => FacebookCardDto)
+  cards?: FacebookCardDto[];
+
+  // A button on each card. Left out again if Facebook refuses it.
+  @IsOptional()
+  @IsIn(['SHOP_NOW', 'LEARN_MORE'])
+  card_button?: 'SHOP_NOW' | 'LEARN_MORE';
+
+  // Made on the Page but not shown to anyone: only its admins can open the
+  // link. For checking a card post before the real one.
+  @IsOptional()
+  @IsBoolean()
+  unpublished?: boolean;
 }

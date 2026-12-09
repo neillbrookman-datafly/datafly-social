@@ -33,6 +33,10 @@ import {
 import { automationWebhooksEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import {
+  facebookCardsError,
+  facebookCardsFields,
+} from '@gitroom/nestjs-libraries/integrations/social/facebook.cards';
 
 export const META_GRAPH_API_VERSION = 'v25.0';
 
@@ -100,7 +104,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         return 'Story should have at least one media';
       }
     }
-    return true;
+    return facebookCardsError(settings, firstPost) || true;
   }
 
   override handleErrors(
@@ -981,35 +985,39 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       finalUrl = 'https://www.facebook.com/reel/' + videoId;
       finalId = videoId;
     } else {
-      const uploadPhotos = !firstPost?.media?.length
-        ? []
-        : await Promise.all(
-            firstPost.media.map(async (media) => {
-              const { id: photoId } = await (
-                await this.fetch(
-                  `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${id}/photos?access_token=${accessToken}`,
-                  {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
+      // A carousel of clickable cards takes its pictures by address instead.
+      let cards = facebookCardsFields(firstPost?.settings, firstPost?.media);
+      const uploadPhotos =
+        cards || !firstPost?.media?.length
+          ? []
+          : await Promise.all(
+              firstPost.media.map(async (media) => {
+                const { id: photoId } = await (
+                  await this.fetch(
+                    `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${id}/photos?access_token=${accessToken}`,
+                    {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify({
+                        url: media.path,
+                        published: false,
+                      }),
                     },
-                    body: JSON.stringify({
-                      url: media.path,
-                      published: false,
-                    }),
-                  },
-                  'upload images slides'
-                )
-              ).json();
+                    'upload images slides'
+                  )
+                ).json();
 
-              return { media_fbid: photoId };
-            })
-          );
+                return { media_fbid: photoId };
+              })
+            );
 
       // Background presets are only valid on text-only posts (no media) and
       // Facebook caps them at ~130 chars, so we only attach the preset when it
       // can apply.
       const presetId =
+        !cards &&
         !uploadPhotos?.length &&
         firstPost?.settings?.text_format_preset_id &&
         (firstPost.message?.length || 0) <= FACEBOOK_PRESET_MAX_CHARS
@@ -1032,11 +1040,12 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
                 ...(firstPost?.settings?.url
                   ? { link: firstPost.settings.url }
                   : {}),
+                ...(cards || {}),
                 ...(withPreset && presetId
                   ? { text_format_preset_id: presetId }
                   : {}),
                 message: firstPost.message,
-                published: true,
+                published: !firstPost?.settings?.unpublished,
               }),
             },
             'finalize upload'
@@ -1072,21 +1081,42 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       try {
         feedResult = await publishFeed(!!presetId);
       } catch (err) {
-        if (!presetId || !isPresetRejection(err)) {
+        // A card button Facebook won't take on an ordinary post: nothing was
+        // made, so the same cards go up without it.
+        if (
+          cards &&
+          firstPost?.settings?.card_button &&
+          err instanceof BadBody &&
+          /call_to_action/i.test(
+            `${(err as any)?.details?.[0]?.json ?? ''} ${err}`
+          )
+        ) {
+          console.warn(
+            'Facebook refused the card button, posting without it:',
+            JSON.stringify((err as any)?.details)
+          );
+          cards = facebookCardsFields(
+            firstPost.settings,
+            firstPost.media,
+            false
+          );
+          feedResult = await publishFeed(false);
+        } else if (!presetId || !isPresetRejection(err)) {
           throw err;
+        } else {
+          // Surface the (recovered) rejection in the logs, since the fallback
+          // below makes the activity succeed and Facebook's error would otherwise
+          // be swallowed silently.
+          console.warn(
+            'Facebook rejected text_format_preset_id — dropping the background and publishing as plain text',
+            {
+              preset: presetId,
+              facebook: (err as any)?.details?.[0]?.json,
+              message: (err as any)?.message,
+            }
+          );
+          feedResult = await publishFeed(false);
         }
-        // Surface the (recovered) rejection in the logs, since the fallback
-        // below makes the activity succeed and Facebook's error would otherwise
-        // be swallowed silently.
-        console.warn(
-          'Facebook rejected text_format_preset_id — dropping the background and publishing as plain text',
-          {
-            preset: presetId,
-            facebook: (err as any)?.details?.[0]?.json,
-            message: (err as any)?.message,
-          }
-        );
-        feedResult = await publishFeed(false);
       }
 
       const { id: postId, permalink_url, ...all } = feedResult;
