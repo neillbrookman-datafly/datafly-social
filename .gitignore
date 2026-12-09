@@ -66,3 +66,6 @@ apps/frontend/public/g.js
 apps/frontend/public/f.js
 apps/frontend/public/x.js
 apps/frontend/public/l.js
+
+# pdf.js worker, copied from node_modules at build time (apps/frontend/scripts/copy-pdf-worker.mjs)
+apps/frontend/public/pdfjs/
