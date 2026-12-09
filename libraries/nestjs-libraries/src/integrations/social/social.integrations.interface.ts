@@ -207,6 +207,9 @@ export interface SocialProvider
   // that cannot be repeated.
   refreshRepeat?: boolean;
   convertToJPEG?: boolean;
+  /** Can publish an uploaded PDF (LinkedIn document posts). Everything else
+   *  has a PDF rejected at validation, before it can fail at publish time. */
+  acceptsPdf?: boolean;
   stripLinks?: () => boolean;
   refreshCron?: boolean;
   // The token is never refreshed before an analytics / missing call: it
