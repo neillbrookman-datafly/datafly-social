@@ -1175,7 +1175,7 @@ const GrantCreditsModal: FC = () => {
             className={clsx(
               'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
               tab === m
-                ? 'bg-[#612BD3] text-white'
+                ? 'bg-[#00c98d] text-white'
                 : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
             )}
             onClick={() => setTab(m)}

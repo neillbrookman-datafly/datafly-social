@@ -191,7 +191,7 @@ const SearchPostsContent: FC = () => {
               'search_posts_placeholder',
               'Search posts by keywords'
             )}
-            className="flex-1 min-w-0 h-[44px] px-[14px] rounded-[8px] bg-newBgColorInner border border-newColColor text-[14px] outline-none focus:border-[#612BD3]"
+            className="flex-1 min-w-0 h-[44px] px-[14px] rounded-[8px] bg-newBgColorInner border border-newColColor text-[14px] outline-none focus:border-[#00c98d]"
           />
           <div className="hidden mobile:contents">{filterButtons}</div>
         </div>

@@ -84,7 +84,7 @@ const BarList: FC<{ breakdown: AnalyticsBreakdownItem }> = ({ breakdown }) => {
           className="relative flex items-center justify-between gap-[12px] h-[32px] px-[10px] text-[14px]"
         >
           <div
-            className="absolute inset-y-0 start-0 rounded-[6px] bg-[#612bd3]/15"
+            className="absolute inset-y-0 start-0 rounded-[6px] bg-[#00c98d]/15"
             style={{ width: `${Math.max((part.total / max) * 100, 2)}%` }}
           />
           <div className="relative truncate">{part.label}</div>
