@@ -403,7 +403,6 @@ export class IntegrationsController {
     ).filter((f) => f.label && f.id);
   }
 
-  @Post('/function')
   /** Company tags for LinkedIn — see linkedin.mentions.ts for why this differs. */
   private async linkedinMentions(
     orgId: string,
@@ -476,6 +475,7 @@ export class IntegrationsController {
     );
   }
 
+  @Post('/function')
   async functionIntegration(
     @GetOrgFromRequest() org: Organization,
     @Body() body: IntegrationFunctionDto
