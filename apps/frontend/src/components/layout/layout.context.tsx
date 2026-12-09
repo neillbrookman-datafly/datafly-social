@@ -79,10 +79,14 @@ function LayoutContextInner(params: { children: ReactNode }) {
 
       if (response?.headers?.get('reload')) {
         // a stale org or impersonation was refused, the backend can't clear
-        // cookies set here
-        if (response.status === 403 && !isSecured) {
+        // cookies set here. The showorg header is sent in secured mode too
+        // (org switching), so this page may hold its own showorg cookie in
+        // either mode: clear it, or the refused org reloads forever.
+        if (response.status === 403) {
           setCookie('showorg', '', -10);
-          setCookie('impersonate', '', -10);
+          if (!isSecured) {
+            setCookie('impersonate', '', -10);
+          }
         }
         window.location.reload();
         return true;
