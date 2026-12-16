@@ -33,6 +33,36 @@ import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 
+// How long to keep looking for a post Instagram published despite blocking
+// media_publish: checks at 0, 20, 40, 60, 90 and 120 seconds.
+const IG_BLOCKED_RECHECK_WAITS = [0, 20_000, 20_000, 20_000, 30_000, 30_000];
+
+const igCaptionKey = (text: string) =>
+  (text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+// The newest of the account's posts that was made since we asked to publish
+// (two minutes' grace for clock differences) and carries our caption; '' if
+// none. Instagram's timestamps end "+0000", which is made "+00:00" to parse.
+export const igMatchingMediaId = (
+  media: { id?: string; caption?: string; timestamp?: string }[] | undefined,
+  caption: string,
+  askedAt: number
+): string => {
+  const want = igCaptionKey(caption);
+  const found = (media || []).find((m) => {
+    const made = Date.parse(
+      (m.timestamp || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
+    );
+    return (
+      !!m.id &&
+      Number.isFinite(made) &&
+      made >= askedAt - 120_000 &&
+      igCaptionKey(m.caption || '') === want
+    );
+  });
+  return found?.id || '';
+};
+
 @Rules(
   [
     "Instagram should have at least one attachment, if it's a story, it can have only one picture.",
@@ -736,44 +766,58 @@ export class InstagramProvider
     return status_code;
   }
 
-  // After a rejected media_publish: the id of the media Instagram created from
-  // the container if it reports it as published, '' if it did not publish.
+  // After a rejected media_publish ("action is blocked", 2207051): the id of
+  // the post Instagram made anyway, '' if none turns up. Instagram has
+  // published despite the block (15 and 16 Dec 2026), but a few seconds to a
+  // minute late, and meanwhile the container's own status read FINISHED once
+  // and failed outright ("Media upload has failed") the other time. So: look
+  // at the account's newest posts several times over about two minutes for one
+  // made since we asked, with this caption; only then call the post failed.
   private async igPublishedMediaId(
     containerId: string,
     igId: string,
     checkToken: string,
-    type: string
+    type: string,
+    caption: string,
+    askedAt: number
   ): Promise<string> {
-    try {
-      const status = await this.igContainerStatus(
-        containerId,
-        checkToken,
-        type
-      );
-      const { data } =
-        status === 'PUBLISHED'
-          ? await (
-              await this.fetch(
-                `https://${type}/${META_GRAPH_API_VERSION}/${igId}/media?fields=id&limit=1&access_token=${checkToken}`,
-                undefined,
-                '',
-                0,
-                true
-              )
-            ).json()
-          : { data: [] };
-      const mediaId = data?.[0]?.id || '';
-      console.log(
-        `Instagram blocked media_publish for container ${containerId}: status ${status}, media ${mediaId || 'none'}`
-      );
-      return mediaId;
-    } catch (e) {
-      console.error(
-        `Instagram blocked media_publish for container ${containerId}: status probe failed`,
-        e
-      );
-      return '';
+    for (const [round, wait] of IG_BLOCKED_RECHECK_WAITS.entries()) {
+      await timer(wait);
+      let status = '';
+      try {
+        status = await this.igContainerStatus(containerId, checkToken, type);
+      } catch (e) {
+        status = `unreadable (${(e as Error)?.message || e})`;
+      }
+      try {
+        const { data } = await (
+          await this.fetch(
+            `https://${type}/${META_GRAPH_API_VERSION}/${igId}/media?fields=id,caption,timestamp&limit=5&access_token=${checkToken}`,
+            undefined,
+            '',
+            0,
+            true
+          )
+        ).json();
+        // A container Instagram itself reports as PUBLISHED is live whatever
+        // the caption looks like: take the newest post (as before this check).
+        const mediaId =
+          igMatchingMediaId(data, caption, askedAt) ||
+          (status === 'PUBLISHED' ? data?.[0]?.id || '' : '');
+        console.log(
+          `Instagram blocked media_publish for container ${containerId}: check ${round + 1}, status ${status}, media ${mediaId || 'none'}`
+        );
+        if (mediaId) {
+          return mediaId;
+        }
+      } catch (e) {
+        console.error(
+          `Instagram blocked media_publish for container ${containerId}: check ${round + 1}, status ${status}, media list failed`,
+          e
+        );
+      }
     }
+    return '';
   }
 
   // The post is live, the permalink is only cosmetic: never fail (and risk
@@ -1103,6 +1147,7 @@ export class InstagramProvider
         : pendingData.containers[0];
 
     let mediaId: string;
+    const askedAt = Date.now();
     try {
       ({ id: mediaId } = await (
         await this.fetch(
@@ -1124,7 +1169,9 @@ export class InstagramProvider
         creationId!,
         igId,
         checkToken,
-        pendingData.type
+        pendingData.type,
+        pendingData.message || '',
+        askedAt
       );
       if (!mediaId) {
         throw err;
