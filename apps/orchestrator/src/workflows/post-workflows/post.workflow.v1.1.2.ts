@@ -27,6 +27,19 @@ import { postId as postIdSearchParam } from '@gitroom/nestjs-libraries/temporal/
 const FIRST_COMMENT_WAIT_MS = 60_000;
 const FIRST_COMMENT_WAIT_PATCH = 'datafly-first-comment-wait';
 
+// [datafly] A failure the platform itself says to try again (Instagram 2207032
+// "Failed to create media, please try again", 18 Dec 2026: the second go 16
+// minutes later posted fine) is tried three times in all, 2 and then 5 minutes
+// apart, before the post is marked failed and anyone is emailed (owner, 18 Dec
+// 2026: "We should only email if it is actually a failure. If we try three
+// times, we only email on the 3rd failure"). Only when the publish call itself
+// was rejected, so nothing reached the account. Not "try again later /
+// tomorrow / with different content": those end differently. Never rename the
+// patch id: running workflows replay against it.
+const TRY_AGAIN = /please try again\.?$/i;
+const TRY_AGAIN_WAITS_MS = [2 * 60_000, 5 * 60_000];
+const TRY_AGAIN_PATCH = 'datafly-try-again-three-times';
+
 // The publishing activities heartbeat every 15s (withHeartbeat sends its first
 // heartbeat at the first interval tick, not at entry), so a heartbeat timeout
 // whose failure carries no heartbeat details means the server never received
@@ -436,6 +449,8 @@ export async function postWorkflowV112({
     // duplicate the post
     let posted = false;
     let updated = false;
+    // [datafly] goes used on "please try again" (TRY_AGAIN_WAITS_MS)
+    let triedAgain = 0;
     // this is a small trick to repeat an action in case of token refresh
     for (const _ of iterate) {
       // both publish calls run heartbeating activities, but the timed-out
@@ -566,6 +581,18 @@ export async function postWorkflowV112({
           return false;
         }
 
+        // [datafly] the platform says try again and nothing was posted: wait
+        // and try again, up to three goes in all (TRY_AGAIN above)
+        if (
+          handle.type === 'bad-body' &&
+          TRY_AGAIN.test(handle.message) &&
+          triedAgain < TRY_AGAIN_WAITS_MS.length &&
+          patched(TRY_AGAIN_PATCH)
+        ) {
+          await sleep(TRY_AGAIN_WAITS_MS[triedAgain++]);
+          continue;
+        }
+
         // for other errors, change state and inform the user if needed
         await changeState(postsList[0].id, 'ERROR', err, postsList);
 
@@ -582,7 +609,9 @@ export async function postWorkflowV112({
             } for ${post?.integration?.name}`,
             `An error occurred while posting${i === 0 ? ' ' : ' comments '}on ${
               post.integration?.providerIdentifier
-            }${handle.message ? `: ${handle.message}` : ``}`,
+            }${handle.message ? `: ${handle.message}` : ``}${
+              triedAgain ? ` (tried ${triedAgain + 1} times)` : ``
+            }`,
             true,
             false,
             'fail'
