@@ -29,15 +29,16 @@ const FIRST_COMMENT_WAIT_PATCH = 'datafly-first-comment-wait';
 
 // [datafly] A failure the platform itself says to try again (Instagram 2207032
 // "Failed to create media, please try again", 18 Dec 2026: the second go 16
-// minutes later posted fine) is tried three times in all, 2 and then 5 minutes
-// apart, before the post is marked failed and anyone is emailed (owner, 18 Dec
-// 2026: "We should only email if it is actually a failure. If we try three
-// times, we only email on the 3rd failure"). Only when the publish call itself
+// minutes later posted fine) is tried three times in all, 5 and then 10
+// minutes apart (a glitch can last minutes), before the post is marked failed
+// and anyone is emailed (owner, 18 Dec 2026: "We should only email if it is
+// actually a failure. If we try three times, we only email on the 3rd
+// failure"). Only when the publish call itself
 // was rejected, so nothing reached the account. Not "try again later /
 // tomorrow / with different content": those end differently. Never rename the
 // patch id: running workflows replay against it.
 const TRY_AGAIN = /please try again\.?$/i;
-const TRY_AGAIN_WAITS_MS = [2 * 60_000, 5 * 60_000];
+const TRY_AGAIN_WAITS_MS = [5 * 60_000, 10 * 60_000];
 const TRY_AGAIN_PATCH = 'datafly-try-again-three-times';
 
 // The publishing activities heartbeat every 15s (withHeartbeat sends its first
